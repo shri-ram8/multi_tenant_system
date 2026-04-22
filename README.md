@@ -21,7 +21,7 @@ _Members join an existing organization using an admin-issued invite code_
 ![Tasks — Create Task Modal](screenshots/03-tasks-create.png)
 _Full task creation with title, description, priority, status, due date, and member assignment_
 
-## Profile (admin)
+### Profile (admin)
 
 ![Profile Page](screenshots/04-profile.png)
 
@@ -54,13 +54,12 @@ _Full task creation with title, description, priority, status, due date, and mem
 - **Multi-tenant architecture** — complete data isolation between organizations at the database level
 - **JWT Authentication** — short-lived access tokens (15 min) + long-lived refresh tokens with automatic rotation
 - **Google OAuth 2.0** — one-click sign-in via Google
-- **Role-Based Access Control (RBAC)** — admin, manager, and member roles with granular per-action permissions enforced at the API and service layers
-- **Granular Permissions** — manager role supports configurable `canEditAll` / `canDeleteAll` flags, extending RBAC depth beyond simple binary roles
+- **Role-Based Access Control (RBAC)** — admin and member roles with granular per-action permissions enforced at the API and service layers
 - **Task Management** — full CRUD with status tracking (Todo → In Progress → Done)
 - **Soft Delete & Recovery** — tasks are soft-deleted (`deleted_at` timestamp); a Trash view lets users restore tasks or permanently delete them
 - **Task Priority** — High / Medium / Low priority levels with colored badges
 - **Due Dates** — overdue tasks are automatically flagged, sorted to the top, and surfaced with a red banner
-- **Task Assignment** — admins and managers assign tasks to members; members can mark assigned tasks as done
+- **Task Assignment** — admins assign tasks to members; members can mark assigned tasks as done
 - **Task Comments** — any user can comment on tasks; comment authors can delete their own comments
 - **Activity Timeline** — per-task audit history displayed as a visual timeline with rich diff messages (e.g. "Changed status from TODO → DONE")
 - **Task Search & Filter** — live debounced search by title/description; filter by priority, status, assignee, and overdue; paginated results
@@ -141,7 +140,7 @@ _Full task creation with title, description, priority, status, due date, and mem
 Request
   → rate limiter           (429 if threshold exceeded)
   → auth middleware        (verify JWT, attach req.user)
-  → rbac middleware        (check role — supports multiple: rbac('admin','manager'))
+  → rbac middleware        (check role — rbac('admin'))
   → validate middleware    (sanitize & validate req.body)
   → controller             (parse request, call service)
   → service                (business logic + RBAC enforcement)
@@ -201,12 +200,12 @@ multitenantsystem/
 │   │   │   └── db.js                  # PostgreSQL connection pool
 │   │   ├── middleware/
 │   │   │   ├── auth.js                # JWT verification + signAccessToken/signRefreshToken helpers
-│   │   │   ├── rbac.js                # Role-based access — accepts multiple roles: rbac('admin','manager')
+│   │   │   ├── rbac.js                # Role-based access control
 │   │   │   └── validate.js            # Input validation rules
 │   │   ├── modules/
 │   │   │   ├── auth/
 │   │   │   │   ├── auth.controller.js # Login, register, /refresh endpoint, OAuth
-│   │   │   │   ├── auth.service.js    # Issues access+refresh token pairs, token rotation, manager role
+│   │   │   │   ├── auth.service.js    # Issues access+refresh token pairs, token rotation
 │   │   │   │   └── auth.routes.js     # Includes POST /refresh route
 │   │   │   ├── tasks/
 │   │   │   │   ├── task.controller.js # Tasks, comments, trash/restore/permanent-delete, pagination
@@ -240,7 +239,8 @@ multitenantsystem/
 ├── screenshots/
 │   ├── 01-register-admin.png
 │   ├── 02-register-member.png
-│   └── 03-tasks-create.png
+│   ├── 03-tasks-create.png
+│   └── 04-profile.png
 └── docker-compose.yaml
 ```
 
@@ -256,8 +256,8 @@ multitenantsystem/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/multitenantsystem.git
-cd multitenantsystem
+git clone https://github.com/shri-ram8/multi_tenant_system.git
+cd multi_tenant_system
 ```
 
 ### 2. Set up environment variables
@@ -288,12 +288,11 @@ http://localhost:5173
 
 ### Seed Accounts (for testing)
 
-| Email          | Password    | Role    | Org       |
-| -------------- | ----------- | ------- | --------- |
-| alice@acme.com | password123 | Admin   | Acme Corp |
-| bob@acme.com   | password123 | Member  | Acme Corp |
-| mike@acme.com  | password123 | Manager | Acme Corp |
-| carol@beta.com | password123 | Admin   | Beta Inc  |
+| Email          | Password    | Role   | Org       |
+| -------------- | ----------- | ------ | --------- |
+| alice@acme.com | password123 | Admin  | Acme Corp |
+| bob@acme.com   | password123 | Member | Acme Corp |
+| carol@beta.com | password123 | Admin  | Beta Inc  |
 
 ### Resetting the database
 
@@ -349,20 +348,20 @@ All responses follow: `{ success: true|false, data?, message? }`
 
 ### Tasks
 
-| Method | Endpoint                       | Auth          | Description                                                                    |
-| ------ | ------------------------------ | ------------- | ------------------------------------------------------------------------------ |
-| GET    | `/api/tasks`                   | Yes           | Get tasks — supports `?search=`, `?priority=`, `?status=`, `?page=`, `?limit=` |
-| POST   | `/api/tasks`                   | Yes           | Create a task                                                                  |
-| GET    | `/api/tasks/:id`               | Yes           | Get a single task with activity timeline                                       |
-| PUT    | `/api/tasks/:id`               | Yes           | Update task (RBAC enforced; audit log records field-level diff)                |
-| DELETE | `/api/tasks/:id`               | Yes           | Soft-delete task — moves to Trash                                              |
-| GET    | `/api/tasks/trash`             | Yes           | List all soft-deleted tasks for the org                                        |
-| POST   | `/api/tasks/:id/restore`       | Yes           | Restore a soft-deleted task                                                    |
-| DELETE | `/api/tasks/:id/permanent`     | Admin/Manager | Permanently delete a task from Trash                                           |
-| GET    | `/api/tasks/members`           | Admin/Manager | Get all members in the org (for assign dropdown)                               |
-| GET    | `/api/tasks/:id/comments`      | Yes           | Get all comments for a task                                                    |
-| POST   | `/api/tasks/:id/comments`      | Yes           | Add a comment to a task                                                        |
-| DELETE | `/api/tasks/:id/comments/:cid` | Yes           | Delete own comment                                                             |
+| Method | Endpoint                       | Auth       | Description                                                                    |
+| ------ | ------------------------------ | ---------- | ------------------------------------------------------------------------------ |
+| GET    | `/api/tasks`                   | Yes        | Get tasks — supports `?search=`, `?priority=`, `?status=`, `?page=`, `?limit=` |
+| POST   | `/api/tasks`                   | Yes        | Create a task                                                                  |
+| GET    | `/api/tasks/:id`               | Yes        | Get a single task with activity timeline                                       |
+| PUT    | `/api/tasks/:id`               | Yes        | Update task (RBAC enforced; audit log records field-level diff)                |
+| DELETE | `/api/tasks/:id`               | Yes        | Soft-delete task — moves to Trash                                              |
+| GET    | `/api/tasks/trash`             | Yes        | List all soft-deleted tasks for the org                                        |
+| POST   | `/api/tasks/:id/restore`       | Yes        | Restore a soft-deleted task                                                    |
+| DELETE | `/api/tasks/:id/permanent`     | Admin only | Permanently delete a task from Trash                                           |
+| GET    | `/api/tasks/members`           | Admin only | Get all members in the org (for assign dropdown)                               |
+| GET    | `/api/tasks/:id/comments`      | Yes        | Get all comments for a task                                                    |
+| POST   | `/api/tasks/:id/comments`      | Yes        | Add a comment to a task                                                        |
+| DELETE | `/api/tasks/:id/comments/:cid` | Yes        | Delete own comment                                                             |
 
 ### Audit Logs
 
@@ -374,25 +373,25 @@ All responses follow: `{ success: true|false, data?, message? }`
 
 ## Role-Based Access Control
 
-RBAC is enforced at the **service layer** — not just the frontend. The `rbac` middleware accepts multiple roles: `rbac('admin', 'manager')`.
+RBAC is enforced at the **service layer** — not just the frontend.
 
-| Action                  | Admin | Manager              | Member             |
-| ----------------------- | ----- | -------------------- | ------------------ |
-| View all org tasks      | ✅    | ✅                   | ❌                 |
-| View own/assigned tasks | ✅    | ✅                   | ✅                 |
-| Create task             | ✅    | ✅                   | ✅                 |
-| Update any task         | ✅    | ✅ (if canEditAll)   | ❌                 |
-| Update own task         | ✅    | ✅                   | ✅                 |
-| Mark assigned task done | ✅    | ✅                   | ✅ (status only)   |
-| Delete any task (soft)  | ✅    | ✅ (if canDeleteAll) | ❌                 |
-| Delete own task (soft)  | ✅    | ✅                   | ✅                 |
-| Restore from Trash      | ✅    | ✅                   | ✅ (own tasks)     |
-| Permanently delete      | ✅    | ✅                   | ❌                 |
-| Assign tasks to members | ✅    | ✅                   | ❌                 |
-| Add / delete comments   | ✅    | ✅                   | ✅                 |
-| View activity timeline  | ✅    | ✅                   | ✅                 |
-| View audit logs         | ✅    | ❌                   | ❌ (403 Forbidden) |
-| View invite code        | ✅    | ❌                   | ❌ (hidden in UI)  |
+| Action                  | Admin | Member             |
+| ----------------------- | ----- | ------------------ |
+| View all org tasks      | ✅    | ❌                 |
+| View own/assigned tasks | ✅    | ✅                 |
+| Create task             | ✅    | ✅                 |
+| Update any task         | ✅    | ❌                 |
+| Update own task         | ✅    | ✅                 |
+| Mark assigned task done | ✅    | ✅ (status only)   |
+| Delete any task (soft)  | ✅    | ❌                 |
+| Delete own task (soft)  | ✅    | ✅                 |
+| Restore from Trash      | ✅    | ✅ (own tasks)     |
+| Permanently delete      | ✅    | ❌                 |
+| Assign tasks to members | ✅    | ❌                 |
+| Add / delete comments   | ✅    | ✅                 |
+| View activity timeline  | ✅    | ✅                 |
+| View audit logs         | ✅    | ❌ (403 Forbidden) |
+| View invite code        | ✅    | ❌ (hidden in UI)  |
 
 ---
 
@@ -478,8 +477,6 @@ Every mutating task action is automatically logged with a field-level diff:
 
 Audit logs are written inside the same service function as the task mutation — impossible to bypass. They also power the per-task **Activity Timeline** visible to all users.
 
-> **Concurrency note:** The service layer includes validation checks to handle potential race conditions (e.g. simultaneous updates to the same task). A last-write-wins strategy is applied with input re-validation at write time to prevent silent data corruption.
-
 ---
 
 ## API Rate Limiting
@@ -512,7 +509,7 @@ PostgreSQL error codes (e.g. `23505` unique violation, `23503` FK violation) are
 2. All normal queries exclude rows where `deleted_at IS NOT NULL`
 3. `GET /api/tasks/trash` surfaces soft-deleted tasks
 4. `POST /api/tasks/:id/restore` clears `deleted_at`
-5. `DELETE /api/tasks/:id/permanent` (admin/manager only) hard-deletes from Trash
+5. `DELETE /api/tasks/:id/permanent` (admin only) hard-deletes from Trash
 
 This mirrors how production SaaS systems handle deletion — data is recoverable until explicitly purged.
 
